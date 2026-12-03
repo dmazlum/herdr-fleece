@@ -1,6 +1,6 @@
 {
   "place": "none",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "title": "Fleece dock",
   "palette": [
     { "title": "Fleece: toggle dock", "command": "mod.open", "args": { "name": "fleece-dock" }, "words": "answer files code transcript" }
