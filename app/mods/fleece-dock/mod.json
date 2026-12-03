@@ -1,1 +1,9 @@
-{ "place": "none", "version": "0.4.2", "title": "Fleece dock", "overlay": { "kind": "popup", "width": 2, "height": 2, "frame": "none" } }
+{
+  "place": "none",
+  "version": "0.4.2",
+  "title": "Fleece dock",
+  "palette": [
+    { "title": "Fleece: toggle dock", "command": "mod.open", "args": { "name": "fleece-dock" }, "words": "answer files code transcript" }
+  ],
+  "overlay": { "kind": "popup", "width": 2, "height": 2, "frame": "none" }
+}

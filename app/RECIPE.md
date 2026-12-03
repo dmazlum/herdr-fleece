@@ -6,6 +6,8 @@ turns. Click a row to copy it. A frame dialog shows the whole answer as rendered
 Copy and save always use the raw Markdown from the session transcript, not the terminal
 screen.
 
+Requires Herdr App 0.1.19+ and Node 20+.
+
 ![Fleece](preview.png)
 
 ## What you see
@@ -27,7 +29,10 @@ screen.
     key, the hint switches to the `accent` color.
 - **Frame**: a dialog at 70%×85% of the window, on `popover`. The header shows **Fleece**
   (15px), `turn N · model`, and the first line of the prompt after an `accent` `›`. The
-  body is the answer, rendered with `TextView.markdown` and selectable. The footer has
+  body is the answer, rendered with `TextView.markdown` and selectable, with raw HTML
+  shown literally. Selecting text adds **Copy selection** and **Relay selection** buttons
+  above the footer. They preserve the selected Markdown source when a source range is
+  available, and otherwise use the selected visible text. The footer has
   `y Copy`, `c Copy code`, `t Relay`, `m Save`, `d Dock`, `[ Older`, `Newer ]` and `Esc`,
   each key in `accent`.
 
@@ -39,7 +44,12 @@ screen.
   focus, it keeps the last agent. With nothing to follow, it uses the first agent in its tab.
 - It re-reads the transcript when the followed agent or its status changes. While the
   agent is `working`, it holds the last good list. It reads again once the agent goes
-  `idle`, `done` or `blocked`.
+  `idle`, `done` or `blocked`. The last state-change time (`since`) catches turns that
+  start and finish between the 1.2-second checks. Polling skips work while the app
+  window is hidden and catches up on the next visible check.
+- **Fleece: frame last answer** and **Fleece: toggle dock** are in the command palette;
+  both work with the dock closed. Pane navigation can focus the dock. The mod handles
+  Herdr's `focus` command, including when a popup closes over it.
 - Keys while the dock has focus: an item key copies that item. `s` then an item key
   sends it. `t` then an item key (or `y` for the whole answer) and a number relays it
   to another agent. `e` then an item key opens it. `y` copies the whole answer, `m` saves
@@ -56,7 +66,8 @@ screen.
 - **Open** passes files and paths to `open`/`xdg-open`, or to `open_command`. Links
   always go to the browser.
 - Paging back pins the window to that answer, so a new turn doesn't move it. Stepping
-  onto the newest answer goes live again.
+  onto the newest answer goes live again. Paging or replacing the answer clears the
+  frame's selected text. Copy, Relay and Save still use the whole answer.
 - With `journal = true`, every dock refresh writes answers that aren't on disk yet.
 
 ## Built from
@@ -79,7 +90,7 @@ screen.
     to the newest transcript for the cwd.
   - Codex keeps no per-pid file, so it takes the newest top-level rollout for the cwd
     under `~/.codex/sessions` (or `$CODEX_HOME/sessions`), skipping subagent ones.
-- herdr calls used: `agents()`, `focused()`, `panes()`, `exec`, `openOverlay`,
+- herdr calls used: `agents()`, `focused()`, `panes()`, `window()`, `checking()`, `exec`, `openOverlay`,
   `closeOverlay`, `notify`, `nextCommand` (`fleece.copy`, `copy-code`, `save`,
   `journal`, `frame`, `reload`), and `run("pane.focus" | "terminal.paste" | "pane.split")`.
 - Programs it runs: `node`, `hc`, and `pbcopy`/`wl-copy`/`xclip`/`xsel`.
@@ -95,7 +106,8 @@ screen.
   `(guessed from folder)`.
 - `exec` has a 30s limit and 8 MiB of output. The engine returns only one window of
   answers.
-- `<mod>.<command>` keys reach a shown dock only.
+- `<mod>.<command>` keys need a shown dock or frame.
+- `herdr-app check` renders either mod without starting helpers, journalling or toggling panes.
 - Send replaces the clipboard with the item it sends.
 
 ## Done when

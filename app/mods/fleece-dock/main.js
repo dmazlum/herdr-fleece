@@ -3,7 +3,7 @@
 // this opens as an invisible popup, does the toggle once, and closes itself.
 
 import { View, div } from "gpui-kit";
-import { agents, focused, panes, props, closeOverlay, notify, run } from "herdr";
+import { agents, focused, panes, props, closeOverlay, notify, run, checking } from "herdr";
 
 function toggle() {
   const f = focused(), list = agents();
@@ -23,6 +23,7 @@ function toggle() {
 
 export default class FleeceDock extends View {
   init(_props, cx) {
+    if (checking()) return;
     cx.timer.after(0, () => {
       try { toggle(); } finally { closeOverlay(props().overlay); }
     });
