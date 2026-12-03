@@ -28,6 +28,9 @@ instead, and Fleece ships one in [`app/`](app/): the same dock and frame, drawn 
 The transcript parsing is the same code, bundled into `app/mods/fleece/engine.mjs` and run
 with your Node.
 
+The app mods require **Herdr App 0.1.19+**. Open **Fleece: frame last answer** or
+**Fleece: toggle dock** from the command palette, or install the shortcuts below.
+
 ```sh
 git clone https://github.com/dmazlum/herdr-fleece
 cp -R herdr-fleece/app/mods/fleece herdr-fleece/app/mods/fleece-dock ~/.config/herdr-app/mods/
@@ -50,6 +53,11 @@ the plugin's (item key, `s`, `t`, `e`, `y`, `m`, `o`, `[`/`]`, `r`). The frame t
 `~/.config/fleece/config.toml` (or `$FLEECE_CONFIG_DIR`), with the same keys as below.
 Claude Code and Codex agents on this machine are supported.
 [`app/RECIPE.md`](app/RECIPE.md) covers the details.
+
+Pane navigation can focus the dock, so its item keys work without a mouse click.
+In the frame, selecting text shows **Copy selection** and **Relay selection** buttons.
+They preserve Markdown when the selection maps to the source; the usual Copy, Relay
+and Save actions still use the whole answer. HTML examples are shown as literal text.
 
 ## Agents
 

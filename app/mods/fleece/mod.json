@@ -1,1 +1,10 @@
-{ "place": "none", "version": "0.4.2", "title": "Fleece", "overlay": { "kind": "dialog", "width": 0.7, "height": 0.85 } }
+{
+  "place": "none",
+  "version": "0.4.2",
+  "title": "Fleece",
+  "focusable": true,
+  "palette": [
+    { "title": "Fleece: frame last answer", "command": "mod.open", "args": { "name": "fleece" }, "words": "answer markdown transcript" }
+  ],
+  "overlay": { "kind": "dialog", "width": 0.7, "height": 0.85 }
+}

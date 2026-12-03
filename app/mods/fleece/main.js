@@ -13,7 +13,7 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
 import {
   exec, agents, focused, panes, props, openOverlay, closeOverlay, notify, theme, settings, appHome,
-  run, nextCommand,
+  run, nextCommand, checking, window,
 } from "herdr";
 
 const ENGINE = () => `${appHome()}/mods/fleece/engine.mjs`;
@@ -94,6 +94,14 @@ export default class Fleece extends View {
     this.pin = props()?.pin ?? null;
     this.address = props()?.terminal ?? null;
     this.signature = "";
+    this.selection = null;
+
+    // Checks render the view too, but must not launch the engine or journal.
+    if (checking()) return;
+
+    cx.spawn(async (cx) => {
+      for (;;) this.command(await nextCommand(), cx);
+    });
 
     if (this.frame) {
       this.address ??= follow(null)?.address ?? null;
@@ -103,27 +111,26 @@ export default class Fleece extends View {
       return;
     }
     this.home = homeTab(props());
-    // Agent status and focus are live data, so this only compares strings;
-    // the engine runs when the followed agent or its status actually changes.
+    // Include the last state change: a short turn can finish between ticks.
     this.tick(cx);
     cx.timer.every(1200, (cx) => this.tick(cx));
-    // keys.json: "cmd-shift-y": "fleece.copy" reaches a shown dock.
-    cx.spawn(async (cx) => {
-      for (;;) {
-        const command = await nextCommand();
-        if (command === "copy") this.act(["copy", ...this.turnArgs()], cx);
-        else if (command === "copy-code") this.act(["copy", "--code", ...this.turnArgs()], cx);
-        else if (command === "save") this.act(["save", ...this.turnArgs()], cx);
-        else if (command === "journal") this.act(["journal", "--terminal", this.address], cx);
-        else if (command === "frame") this.openFrame();
-        else if (command === "reload") this.load(cx);
-      }
-    });
+  }
+
+  command(command, cx) {
+    if (command === "focus") this.handle.focus();
+    else if (command === "copy") this.act(["copy", ...this.turnArgs()], cx);
+    else if (command === "copy-code") this.act(["copy", "--code", ...this.turnArgs()], cx);
+    else if (command === "save") this.act(["save", ...this.turnArgs()], cx);
+    else if (command === "journal") this.act(["journal", "--terminal", this.address], cx);
+    else if (command === "frame") this.openFrame();
+    else if (command === "reload") this.load(cx);
   }
 
   tick(cx) {
+    // Keep the signature unchanged so the next visible tick catches up.
+    if (window()?.visible === false) return;
     const agent = follow(this.address, this.home);
-    const signature = agent ? `${agent.address}|${agent.status}` : "";
+    const signature = agent ? `${agent.address}|${agent.status}|${agent.since ?? ""}` : "";
     if (signature === this.signature) return;
     if (agent?.address !== this.address) this.pin = null;
     this.signature = signature;
@@ -146,6 +153,9 @@ export default class Fleece extends View {
       if (!this.frame) args.push("--journal");
       const reply = await engine(args);
       if (address !== this.address || pin !== this.pin) return;
+      if (this.data?.turn?.index !== reply.turn?.index || this.data?.turn?.text !== reply.turn?.text) {
+        this.selection = null;
+      }
       this.data = reply.ok ? reply : null;
       this.error = reply.ok ? null : reply.error;
       if (reply.journal) notify({ title: "Fleece", body: reply.journal, timeout: 2500 });
@@ -162,6 +172,7 @@ export default class Fleece extends View {
     const here = list.indexOf(this.data?.turn?.index);
     const next = here + direction;
     if (here < 0 || next < 0 || next >= list.length) return;
+    this.selection = null;
     this.pin = next === list.length - 1 ? null : list[next];
     this.load(cx);
   }
@@ -177,6 +188,19 @@ export default class Fleece extends View {
 
   copyItem(item, cx) {
     this.act(["clip", "--text", item.text], cx, `copied ${item.kind} · ${item.label.slice(0, 60)}`);
+  }
+
+  select(selection, turn, cx) {
+    // Ignore a callback from a Markdown view replaced by a newer answer.
+    if (this.data?.turn !== turn) return;
+    const range = selection?.range;
+    const mapped = range && Number.isInteger(range.start) && Number.isInteger(range.end)
+      && range.start >= 0 && range.end > range.start && range.end <= turn.text.length;
+    const text = mapped ? turn.text.slice(range.start, range.end) : selection?.text;
+    const next = text?.trim() ? text : null;
+    if (next === this.selection) return;
+    this.selection = next;
+    cx.notify();
   }
 
   // Pasted, never submitted: the person presses Enter in the agent.
@@ -402,7 +426,7 @@ export default class Fleece extends View {
     if (this.error) return this.message(root, t, this.error);
     if (!d?.turn) return this.message(root, t, d ? "This session has no answer yet." : "Reading the transcript…");
 
-    const turn = d.turn;
+    const turn = d.turn, selection = this.selection;
     const meta = [`turn ${turn.index}`, turn.model, d.pinned ? `${d.answers.length - 1 - d.answers.indexOf(turn.index)} back` : null]
       .filter(Boolean).join(" · ");
     return root
@@ -416,7 +440,15 @@ export default class Fleece extends View {
           .child(div().flex_none().text_color(t.accent).child("›"))
           .child(div().flex_1().min_w(0).text_color(t.muted).truncate().child(turn.prompt.split("\n")[0])))))
       .child(div().id("fleece-answer").flex_1().min_h(0).overflow_y_scrollbar().px(22).py(14)
-        .child(TextView.markdown(`fleece-md-${turn.index}`, turn.text).selectable(true)))
+        .child(TextView.markdown(`fleece-md-${turn.index}`, turn.text).selectable(true).raw_html(false)
+          .on_selection_change((selection, cx) => this.select(selection, turn, cx))))
+      .when(Boolean(selection), (el) => el.child(h_flex().flex_none().px(12).py(4).gap(4)
+        .items_center().flex_wrap().border_t_1().border_color(t.border)
+        .child(div().px(6).text_size(11).text_color(t.dim).child("Selected text"))
+        .child(this.button("x-copy-selection", "Copy selection", t,
+          (cx) => this.act(["clip", "--text", selection], cx, "copied selection")))
+        .child(this.button("x-relay-selection", "Relay selection", t,
+          (cx) => this.relayStart(selection, "selection", cx)))))
       .when(this.armed === "relay-to", (el) => el.child(div().flex_none().px(18).py(6).border_t_1().border_color(t.border)
         .text_size(11).text_color(t.accent).truncate().child(this.relayHint())))
       .child(h_flex().flex_none().h(34).px(12).gap(2).items_center().border_t_1().border_color(t.border)
